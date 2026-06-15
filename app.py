@@ -70,7 +70,6 @@ def handle_guess(data):
             game_state['p1_hp'] = max(0, game_state['p1_hp'] - 30)
             feedback = f"🎯 PRINCESS MADAM ne PERFECT HIT kiya! Samit ko -30 HP damage!"
         game_state['secret_number'] = random.randint(1, 50)
-        print(f"🔄 New Secret Number: {game_state['secret_number']}")
         
     elif abs(guess - secret) <= 5:
         if role == 'p1':
@@ -96,19 +95,36 @@ def handle_guess(data):
         'game_over': (game_state['p1_hp'] <= 0 or game_state['p2_hp'] <= 0)
     }, broadcast=True)
 
-# 🔄 RESTART LOGIC: Dono players ke liye state reset karna
 @socketio.on('request_restart')
 def handle_restart():
     game_state["p1_hp"] = 100
     game_state["p2_hp"] = 100
     game_state["secret_number"] = random.randint(1, 50)
-    print(f"🔥 DUEL RESTARTED! Naya Secret Number: {game_state['secret_number']}")
-    
     emit('game_restarted', {
         'p1_hp': game_state['p1_hp'],
         'p2_hp': game_state['p2_hp'],
         'feedback': "🔄 Naya Match Shuru Ho Gaya Hai! Pehla vaar karein!"
     }, broadcast=True)
+
+# 💬 NAYA CODE: Live Chat Route
+@socketio.on('send_msg')
+def handle_msg(data):
+    player_id = request.sid
+    sender_role = player_roles.get(player_id, 'Unknown')
+    name = "Samit" if sender_role == 'p1' else "Princess"
+    
+    # Message ko sabhi connected players tak broadcast karna
+    emit('receive_msg', {'name': name, 'msg': data['msg']}, broadcast=True)
+
+# 🥰 NAYA CODE: Live Emoji Reaction Route
+@socketio.on('send_emoji')
+def handle_emoji(data):
+    player_id = request.sid
+    sender_role = player_roles.get(player_id, 'Unknown')
+    name = "Samit" if sender_role == 'p1' else "Princess"
+    
+    # Emoji broadcast karna live pop-up ke liye
+    emit('receive_emoji', {'name': name, 'emoji': data['emoji']}, broadcast=True)
 
 if __name__ == '__main__':
     socketio.run(app, host='0.0.0.0', port=5000, debug=True)

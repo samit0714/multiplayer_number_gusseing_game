@@ -7,26 +7,72 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
     <style>
-        body { background: #121214; color: white; font-family: 'Segoe UI', sans-serif; min-height: 100vh; display: flex; align-items: center; }
-        .game-container { max-width: 450px; margin: auto; }
+        body { 
+            background: #121214; 
+            color: white; 
+            font-family: 'Segoe UI', sans-serif; 
+            min-height: 100vh; 
+            display: flex; 
+            align-items: center; 
+            position: relative; 
+            overflow-x: hidden; 
+        }
+        .game-container { 
+            max-width: 450px; 
+            margin: auto; 
+            position: relative; 
+            z-index: 2; 
+            width: 100%;
+        }
         .health-bar { height: 20px; transition: width 0.4s ease-in-out; }
         .card-custom { background: #1f1f23; border: 1px solid #2d2d33; border-radius: 20px; }
         #guess-btn:disabled { opacity: 0.5; background: #555 !important; color: #aaa !important; cursor: not-allowed; }
+        
+        /* 💬 Chat Window Custom Styles */
+        .chat-body { 
+            height: 130px; 
+            overflow-y: auto; 
+            background: #121214; 
+            border-radius: 10px; 
+            padding: 10px; 
+            font-size: 0.85rem; 
+            border: 1px solid #2d2d33; 
+        }
+        .chat-msg { margin-bottom: 5px; line-height: 1.3; text-align: left; }
+        
+        /* 🎭 Live Pop-up Animation for Emoji Reaction */
+        .reaction-bubble {
+            position: absolute; 
+            left: 50%; 
+            top: 30%; 
+            transform: translate(-50%, -50%);
+            font-size: 5rem; 
+            animation: floatUpFade 1.8s forwards; 
+            z-index: 9999; 
+            pointer-events: none;
+        }
+        @keyframes floatUpFade {
+            0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+            20% { opacity: 1; transform: translate(-50%, -40px) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -150px) scale(1); }
+        }
     </style>
 </head>
 <body>
 
+    <div id="reaction-zone"></div>
+
     <div class="container game-container px-3 py-4">
+        
         <h3 class="text-center fw-bold text-warning mb-2">⚡ SAMIT'S NUMBER GUESSING DUEL ⚡</h3>
         
-        <div class="text-center mb-4">
+        <div class="text-center mb-3">
             <span id="status-badge" class="badge bg-danger px-3 py-2 rounded-pill fs-6 shadow-sm">Waiting for players...</span>
             <div id="role-text" class="text-white-50 small mt-2 fw-bold"></div>
         </div>
 
-        <!-- 📊 Battle Arena -->
         <div class="card card-custom p-4 shadow mb-3">
-            <h6 class="text-center text-warning fw-bold mb-3" style="letter-spacing: 1px;">LIVE BATTLE HEALTH</h6>
+            <h6 class="text-center text-warning fw-bold mb-3" style="letter-spacing: 1px; font-size: 0.85rem;">LIVE BATTLE HEALTH</h6>
             
             <div class="mb-4">
                 <div class="d-flex justify-content-between font-monospace small mb-1 text-white-50">
@@ -38,7 +84,7 @@
                 </div>
             </div>
 
-            <div class="mb-2">
+            <div>
                 <div class="d-flex justify-content-between font-monospace small mb-1 text-white-50">
                     <span>👑 Player 2 (Princess)</span>
                     <span id="p2-hp-text" class="text-white fw-bold">100 HP</span>
@@ -49,12 +95,26 @@
             </div>
         </div>
 
-        <!-- 📢 Combat Log Zone -->
-        <div id="log-box" class="alert alert-dark text-center fw-bold card-custom border-secondary py-2 mb-3 text-warning" style="font-size: 0.9rem; min-height: 40px; display: none;">
-            Battle started! Make your move.
+        <div id="log-box" class="alert alert-dark text-center fw-bold card-custom border-secondary py-2 mb-3 text-warning" style="font-size: 0.85rem; display: none;"></div>
+
+        <div class="card card-custom p-3 shadow mb-3">
+            <div class="chat-body mb-2" id="chat-stream">
+                <div class="text-muted text-center small">Secure Battle chat connected... 🔒</div>
+            </div>
+            <div class="input-group">
+                <input type="text" id="chat-input" class="form-control bg-dark text-white border-secondary form-control-sm" placeholder="Type a message..." disabled>
+                <button id="chat-send" class="btn btn-primary btn-sm fw-bold px-3" disabled>Send</button>
+            </div>
+            
+            <div class="d-flex justify-content-around mt-2">
+                <button class="btn btn-link p-0 emoji-btn fs-4 text-decoration-none" data-emoji="🥰" disabled>🥰</button>
+                <button class="btn btn-link p-0 emoji-btn fs-4 text-decoration-none" data-emoji="😘" disabled>😘</button>
+                <button class="btn btn-link p-0 emoji-btn fs-4 text-decoration-none" data-emoji="😂" disabled>😂</button>
+                <button class="btn btn-link p-0 emoji-btn fs-4 text-decoration-none" data-emoji="🔥" disabled>🔥</button>
+                <button class="btn btn-link p-0 emoji-btn fs-4 text-decoration-none" data-emoji="😡" disabled>😡</button>
+            </div>
         </div>
 
-        <!-- 🎮 Controls Zone -->
         <div class="card card-custom p-4 shadow text-center">
             <div id="input-zone">
                 <p class="text-white-50 mb-3 fs-6">Guess a number between <span class="text-warning fw-bold">1 and 50</span>:</p>
@@ -62,12 +122,10 @@
                 <button id="guess-btn" class="btn btn-warning btn-lg w-100 fw-bold rounded-pill py-2 shadow" disabled>💥 Attack / Guess</button>
             </div>
             
-            <!-- 🔄 Dynamic Restart Button -->
             <button id="restart-btn" class="btn btn-success btn-lg w-100 fw-bold rounded-pill py-2 shadow mt-2" style="display: none;">🔄 Restart New Duel</button>
         </div>
-    </div>
 
-    <script>
+    </div> <script>
         const socket = io({ transports: ['websocket', 'polling'] });
         let myRole = "";
 
@@ -78,6 +136,10 @@
         const logBox = document.getElementById('log-box');
         const roleText = document.getElementById('role-text');
         const inputZone = document.getElementById('input-zone');
+        const chatInput = document.getElementById('chat-input');
+        const chatSend = document.getElementById('chat-send');
+        const chatStream = document.getElementById('chat-stream');
+        const emojiBtns = document.querySelectorAll('.emoji-btn');
 
         socket.on('assign_role', function(data) {
             myRole = data.your_role;
@@ -89,28 +151,27 @@
                 statusBadge.className = "badge bg-warning text-dark px-3 py-2 rounded-pill fs-6 shadow-sm";
                 statusBadge.innerText = "Waiting for Opponent... ⏳";
                 guessInput.disabled = true; guessBtn.disabled = true;
+                chatInput.disabled = true; chatSend.disabled = true;
+                emojiBtns.forEach(btn => btn.disabled = true);
             } else if (data.count === 2) {
                 statusBadge.className = "badge bg-success px-3 py-2 rounded-pill fs-6 shadow-sm";
                 statusBadge.innerText = "Duel is LIVE! Fight! 🔥";
                 guessInput.disabled = false; guessBtn.disabled = false;
+                chatInput.disabled = false; chatSend.disabled = false;
+                emojiBtns.forEach(btn => btn.disabled = false);
                 logBox.style.display = "block";
+                logBox.innerText = "Match started! Enter a number to attack.";
             }
         });
 
         guessBtn.addEventListener('click', function() {
-            const num = guessInput.value.trim ? guessInput.value.trim() : guessInput.value;
-            if(!num || num < 1 || num > 50) {
-                alert("Please 1 se 50 ke beech ka number daalein!");
-                return;
-            }
+            const num = guessInput.value.trim();
+            if(!num || num < 1 || num > 50) { alert("Please 1 se 50 ke beech ka number daalein!"); return; }
             socket.emit('make_guess', { number: num });
             guessInput.value = ""; 
         });
 
-        // 🔄 Button click par restart event emit karna
-        restartBtn.addEventListener('click', function() {
-            socket.emit('request_restart');
-        });
+        restartBtn.addEventListener('click', function() { socket.emit('request_restart'); });
 
         socket.on('battle_update', function(data) {
             document.getElementById('p1-bar').style.width = data.p1_hp + "%";
@@ -122,33 +183,60 @@
             if(data.game_over) {
                 statusBadge.className = "badge bg-danger px-3 py-2 rounded-pill fs-6 shadow-sm";
                 statusBadge.innerText = "GAME OVER 💀";
-                
-                inputZone.style.display = "none";    // Input field hide karo
-                restartBtn.style.display = "block";  // Restart button show karo
-                
-                if((myRole === 'p1' && data.p1_hp <= 0) || (myRole === 'p2' && data.p2_hp <= 0)) {
-                    logBox.innerText = "❌ Transmit Down! Aap duel haar gaye! 🥺";
-                } else {
-                    logBox.innerText = "👑 VICTORY! Aapne duel jeet liya! 😎🏆";
-                }
+                inputZone.style.display = "none";
+                restartBtn.style.display = "block";
+                logBox.innerText = (myRole === 'p1' && data.p1_hp <= 0) || (myRole === 'p2' && data.p2_hp <= 0) ? "❌ Transmit Down! Aap duel haar gaye! 🥺" : "👑 VICTORY! Aapne duel jeet liya! 😎🏆";
             }
         });
 
-        // ⚡ Server se reset signal aane par UI ko wapas normal karna
         socket.on('game_restarted', function(data) {
-            document.getElementById('p1-bar').style.width = "100%";
+            document.getElementById('p1-bar').style.width = "100%"; 
             document.getElementById('p2-bar').style.width = "100%";
-            document.getElementById('p1-hp-text').innerText = "100 HP";
+            document.getElementById('p1-hp-text').innerText = "100 HP"; 
             document.getElementById('p2-hp-text').innerText = "100 HP";
-            
             statusBadge.className = "badge bg-success px-3 py-2 rounded-pill fs-6 shadow-sm";
-            statusBadge.innerText = "Duel is LIVE! Fight! 🔥";
+            statusBadge.innerText = "Duel is LIVE! Fight! 🔥"; 
             logBox.innerText = data.feedback;
-            
-            restartBtn.style.display = "none";  // Restart button wapas chhupao
-            inputZone.style.display = "block";  // Inputs wapas lao
-            guessInput.disabled = false;
+            restartBtn.style.display = "none"; 
+            inputZone.style.display = "block";
+            guessInput.disabled = false; 
             guessBtn.disabled = false;
+        });
+
+        chatSend.addEventListener('click', function() {
+            const text = chatInput.value.trim();
+            if(text !== "") { socket.emit('send_msg', { msg: text }); chatInput.value = ""; }
+        });
+        chatInput.addEventListener('keypress', function(e) { if(e.key === 'Enter') chatSend.click(); });
+
+        socket.on('receive_msg', function(data) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = "chat-msg";
+            msgDiv.innerHTML = `<span class="${data.name === 'Samit' ? 'text-info' : 'text-danger'} fw-bold">${data.name}:</span> <span class="text-light">${data.msg}</span>`;
+            chatStream.appendChild(msgDiv);
+            chatStream.scrollTop = chatStream.scrollHeight; 
+        });
+
+        emojiBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const emo = this.getAttribute('data-emoji');
+                socket.emit('send_emoji', { emoji: emo });
+            });
+        });
+
+        socket.on('receive_emoji', function(data) {
+            const emoDiv = document.createElement('div');
+            emoDiv.className = "chat-msg text-white-50 small font-monospace";
+            emoDiv.innerHTML = `✨ * ${data.name} reacted with ${data.emoji}`;
+            chatStream.appendChild(emoDiv);
+            chatStream.scrollTop = chatStream.scrollHeight;
+
+            const bubble = document.createElement('div');
+            bubble.className = "reaction-bubble";
+            bubble.innerText = data.emoji;
+            document.getElementById('reaction-zone').appendChild(bubble);
+
+            setTimeout(() => { bubble.remove(); }, 1800);
         });
 
         socket.on('room_full', function(data) { alert(data.message); });
